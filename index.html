@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Phishing Awareness Quiz — 2025 Edition</title>
+  <style>
+    :root{
+      --bg:#0f172a;--panel:#111827;--muted:#9ca3af;--text:#e5e7eb;
+      --phish:#ef4444;--legit:#22c55e;--accent:#38bdf8;
+    }
+    *{box-sizing:border-box}
+    body{
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: var(--bg); color: var(--text);
+      margin:0; padding:24px; min-height:100vh;
+      display:flex; align-items:center; justify-content:center;
+    }
+    .quiz-container{
+      width:100%; max-width:860px; background:var(--panel);
+      padding:24px; border-radius:16px; box-shadow:0 6px 18px rgba(0,0,0,.5);
+    }
+    h1{margin:0 0 6px; text-align:center}
+    .sub{margin:0 0 18px; text-align:center; color:var(--muted); font-size:.95rem}
+    .question{margin:10px 0 14px; font-size:1.1rem; line-height:1.45}
+    .meta{font-size:.9rem; color:var(--muted); margin-bottom:10px}
+    .buttons{display:flex; gap:14px; margin:10px 0 14px}
+    button{
+      flex:1; padding:14px 12px; font-size:1rem; font-weight:600;
+      border:none; border-radius:10px; cursor:pointer; transition:transform .04s ease, opacity .2s;
+    }
+    .phishing{background:var(--phish); color:#fff}
+    .legit{background:var(--legit); color:#fff}
+    button:hover{opacity:.95}
+    button:active{transform:scale(.98)}
+    #feedback{margin:10px 0 6px}
+    #result{margin-top:16px; padding:16px; background:rgba(255,255,255,.05); border-radius:12px}
+    .progress{height:8px; background:rgba(255,255,255,.08); border-radius:999px; overflow:hidden; margin:14px 0 6px}
+    .bar{height:100%; width:0%; background:var(--accent); transition:width .25s ease}
+    .controls{display:flex; gap:10px; justify-content:center; margin-top:8px}
+    .small{font-size:.9rem; color:var(--muted)}
+    .kbd{font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size:.85rem; background:#0b1220; padding:2px 6px; border-radius:6px; border:1px solid rgba(255,255,255,.08)}
+    details{background:rgba(0,0,0,.15); padding:10px 12px; border-radius:10px; margin-top:8px}
+    summary{cursor:pointer}
+  </style>
+</head>
+<body>
+  <div class="quiz-container" role="region" aria-labelledby="title">
+    <h1 id="title">Employee Phishing Awareness Test</h1>
+    <p class="sub">2025 threat patterns: AiTM/MFA-bypass, QR (quishing), deepfake vishing, BitB, BEC/vendor fraud & more.</p>
+
+    <div class="progress" aria-hidden="true"><div id="bar" class="bar"></div></div>
+    <p class="small meta">Question <span id="qnum">1</span> of <span id="qtotal">15</span></p>
+
+    <div id="quiz">
+      <p class="question" id="question"></p>
+      <div class="buttons">
+        <button class="phishing" id="btnPhish" onclick="checkAnswer('Phishing')">Phishing</button>
+        <button class="legit" id="btnLegit" onclick="checkAnswer('Legitimate')">Legitimate</button>
+      </div>
+      <p id="feedback" aria-live="polite"></p>
+      <details id="explainBox" hidden><summary>Why?</summary><div id="explanation"></div></details>
+      <div class="controls">
+        <button class="kbd" onclick="next()">Next</button>
+        <button class="kbd" onclick="restartQuiz()">Restart</button>
+      </div>
+    </div>
+
+    <div id="result" style="display:none;"></div>
+  </div>
+
+  <script>
+    // 15 modern scenarios grounded in current threat trends
+    const questions = [
+      {
+        text: "Invoice update: A long-time supplier REPLIES in an existing email thread asking you to 'use our NEW account details' and links a PDF hosted on a public file share.",
+        answer: "Phishing",
+        explanation: "Classic vendor email compromise (reply-chain). Attackers use a real thread from a compromised mailbox and redirect payments. Always verify via a known phone number before changing banking details."
+      },
+      {
+        text: "Meeting invite: 'Join the urgent Microsoft Teams call with the CFO' from an unknown external domain; the 'Join' button opens a login page on 'micr0soft-teams-secure[.]com'.",
+        answer: "Phishing",
+        explanation: "Brand impersonation + lookalike domain. Teams invites should resolve to microsoft.com or your company SSO. Check domain before entering credentials."
+      },
+      {
+        text: "Security alert: A page shows a CAPTCHA, then redirects to an 'Office 365' login. The URL uses a site-builder domain (e.g., lovable.app) with a path that looks like 'share/secure'.",
+        answer: "Phishing",
+        explanation: "Recent campaigns use hosted site builders + CAPTCHA to appear trustworthy, then redirect to counterfeit Microsoft auth pages. Treat unexpected login prompts as suspicious."
+      },
+      {
+        text: "QR flyer at the office entrance: 'Scan to update Wi‑Fi certs. Use your email and password.'",
+        answer: "Phishing",
+        explanation: "Quishing: malicious QR codes route to credential harvesters. Company Wi‑Fi updates should come via official channels, not ad-hoc posters."
+      },
+      {
+        text: "Pop-up login window inside a webpage that looks like a separate browser window for 'Sign in with Google' but the address bar is part of the page.",
+        answer: "Phishing",
+        explanation: "Browser‑in‑the‑Browser (BitB) mimics OAuth popups entirely within a page. Drag the window—if it can’t leave the tab or the URL can’t be copied, it’s fake."
+      },
+      {
+        text: "SMS from a delivery firm: 'Your package is held. Pay ₦650 duty here: sh0rt.link/track'",
+        answer: "Phishing",
+        explanation: "Smishing with shortened URLs is common. Navigate to the official site or app independently; never pay customs via random links."
+      },
+      {
+        text: "Phone call from 'IT' asking you to read a one‑time code sent to your phone so they can 'cancel a login attempt'.",
+        answer: "Phishing",
+        explanation: "MFA code‑theft/vishing. Support will never ask for your one‑time codes. If you didn’t initiate the login, deny the prompt and report."
+      },
+      {
+        text: "Multiple MFA push prompts late at night until you finally tap Approve to stop the buzzing.",
+        answer: "Phishing",
+        explanation: "MFA fatigue (push bombing). Never approve unexpected prompts. Use number‑matching or contact IT."
+      },
+      {
+        text: "Email from 'Payroll' asking you to 'confirm direct deposit' via a form at 'payroll‑secure‑update[.]net'.",
+        answer: "Phishing",
+        explanation: "Payroll diversion scams move salaries to attacker accounts. Only update payroll via the internal HR portal."
+      },
+      {
+        text: "A CEO voice on Teams urgently instructs you to buy gift cards and send codes; video is off and the account was just created.",
+        answer: "Phishing",
+        explanation: "Deepfake/impersonation vishing via collaboration tools. Verify out‑of‑band using a known number; never act on urgent financial requests without checks."
+      },
+      {
+        text: "Login page reached through a link that starts with 'https://login.microsoftonline.com...' but after clicking, the URL changes to 'ms-login-auth[.]info' while still showing a Microsoft logo.",
+        answer: "Phishing",
+        explanation: "Adversary‑in‑the‑Middle (AiTM) proxies real pages to steal session cookies after MFA. Always check the current domain before entering credentials."
+      },
+      {
+        text: "Shared OneDrive 'Document.html' attachment that, when opened, asks you to sign in to view a 'scanned invoice'.",
+        answer: "Phishing",
+        explanation: "HTML attachment (HTML smuggling) used to run scripts or harvest credentials. Treat unexpected 'Document.html' as suspicious—access files directly from OneDrive."
+      },
+      {
+        text: "Supplier portal uses an Internationalized Domain Name with lookalike characters (e.g., 'raпatools.com' instead of 'rafatools.com').",
+        answer: "Phishing",
+        explanation: "IDN homograph attack: non‑Latin letters mimic Latin. Copy the URL into a plain‑text editor; confirm via a known bookmark or type‑in address."
+      },
+      {
+        text: "Browser shows a 'security error—click Fix' button inside a PDF viewer which opens a site that asks for your email password to continue.",
+        answer: "Phishing",
+        explanation: "Click‑to‑Fix lures push users to malicious URLs from documents or fake error modals. Real fixes won’t ask for your email password."
+      },
+      {
+        text: "Crypto treasury wallet request on Slack: 'Approve a quick WalletConnect signature to refresh session for payroll bot.'",
+        answer: "Phishing",
+        explanation: "Wallet‑drainer scams misuse signing prompts. Never sign blind messages; verify with the finance lead and check what the signature permits."
+      }
+    ];
+
+    let order = [];
+    let current = 0;
+    let score = 0;
+
+    function shuffle(array){
+      for(let i=array.length-1;i>0;i--){
+        const j = Math.floor(Math.random()*(i+1));
+        [array[i],array[j]]=[array[j],array[i]];
+      }
+      return array;
+    }
+
+    function setProgress(){
+      const pct = (current / questions.length) * 100;
+      document.getElementById('bar').style.width = pct + '%';
+      document.getElementById('qnum').textContent = Math.min(current+1, questions.length);
+    }
+
+    function loadQuestion(){
+      if(current >= order.length){
+        document.getElementById('quiz').style.display='none';
+        const pct = Math.round((score/order.length)*100);
+        document.getElementById('result').style.display='block';
+        document.getElementById('result').innerHTML = `
+          <h2>Your Score: ${score}/${order.length} (${pct}%)</h2>
+          <p class="small">Tip: Review the explanations and try again. New order each time.</p>
+          <div class="controls">
+            <button class="kbd" onclick="restartQuiz()">Restart Quiz</button>
+          </div>
+        `;
+        return;
+      }
+      const q = questions[order[current]];
+      document.getElementById('question').textContent = q.text;
+      document.getElementById('feedback').textContent = '';
+      document.getElementById('explainBox').hidden = true;
+      document.getElementById('explanation').textContent = '';
+      setProgress();
+      document.getElementById('qtotal').textContent = order.length;
+    }
+
+    function checkAnswer(choice){
+      const q = questions[order[current]];
+      const correct = choice === q.answer;
+      if(correct) score++;
+      const fb = correct ? '✅ Correct! ' : '❌ Wrong. ';
+      document.getElementById('feedback').textContent = fb + (q.explanation || '');
+      if(q.explanation){
+        document.getElementById('explanation').textContent = q.explanation;
+        document.getElementById('explainBox').hidden = false;
+      }
+      current++;
+      // setTimeout(loadQuestion, 1600000);
+    }
+
+    function next(){
+      current;
+      loadQuestion();
+    }
+
+    function restartQuiz(){
+      order = shuffle([...Array(questions.length).keys()]);
+      current = 0; score = 0;
+      document.getElementById('quiz').style.display='block';
+      document.getElementById('result').style.display='none';
+      setProgress();
+      loadQuestion();
+    }
+
+    // init
+    restartQuiz();
+  </script>
+</body>
+</html>
